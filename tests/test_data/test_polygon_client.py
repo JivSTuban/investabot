@@ -55,3 +55,27 @@ async def test_get_ohlcv_returns_empty_df_on_no_results(client):
     )
     df = await client.get_ohlcv("XYZ", "2026-01-01", "2026-05-21")
     assert df.empty
+
+@respx.mock
+async def test_get_top_movers_returns_ticker_list(client):
+    respx.get(f"{POLY_BASE}/v2/snapshot/locale/us/markets/stocks/gainers").mock(
+        return_value=httpx.Response(200, json={"tickers": [{"ticker": "AAPL"}, {"ticker": "TSLA"}]})
+    )
+    respx.get(f"{POLY_BASE}/v2/snapshot/locale/us/markets/stocks/losers").mock(
+        return_value=httpx.Response(200, json={"tickers": [{"ticker": "NVDA"}]})
+    )
+    result = await client.get_top_movers(limit=5)
+    assert "AAPL" in result
+    assert "TSLA" in result
+    assert "NVDA" in result
+
+@respx.mock
+async def test_get_top_movers_deduplicates(client):
+    respx.get(f"{POLY_BASE}/v2/snapshot/locale/us/markets/stocks/gainers").mock(
+        return_value=httpx.Response(200, json={"tickers": [{"ticker": "AAPL"}]})
+    )
+    respx.get(f"{POLY_BASE}/v2/snapshot/locale/us/markets/stocks/losers").mock(
+        return_value=httpx.Response(200, json={"tickers": [{"ticker": "AAPL"}]})
+    )
+    result = await client.get_top_movers(limit=5)
+    assert result.count("AAPL") == 1

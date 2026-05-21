@@ -51,5 +51,26 @@ class PolygonClient:
             })
         return out
 
+    async def get_top_movers(self, limit: int = 20) -> list[str]:
+        """Return deduplicated tickers from today's top gainers and losers."""
+        g = await self._http.get(
+            "/v2/snapshot/locale/us/markets/stocks/gainers",
+            params={"limit": limit},
+        )
+        g.raise_for_status()
+        lo = await self._http.get(
+            "/v2/snapshot/locale/us/markets/stocks/losers",
+            params={"limit": limit},
+        )
+        lo.raise_for_status()
+        seen: set[str] = set()
+        result: list[str] = []
+        for t in g.json().get("tickers", [])[:limit] + lo.json().get("tickers", [])[:limit]:
+            ticker = t["ticker"]
+            if ticker not in seen:
+                seen.add(ticker)
+                result.append(ticker)
+        return result
+
     async def close(self) -> None:
         await self._http.aclose()
