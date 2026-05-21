@@ -7,13 +7,18 @@ from data.polygon_client import PolygonClient
 from data.coingecko_client import CoinGeckoClient
 from ai.perplexity_client import PerplexityClient
 from storage.database import Database
-from scheduler.jobs import run_watchlist_scan, run_crypto_scan, log_pending_outcomes
+from scheduler.jobs import (
+    run_watchlist_scan, run_crypto_scan, log_pending_outcomes,
+    run_top_movers_scan, run_universe_scan,
+)
+from data.sp500 import SP500_TICKERS
 
 async def main() -> None:
     cfg = config.load()
 
     db = Database(cfg.database_path)
     db.init_schema()
+    db.seed_universe(SP500_TICKERS, is_sp500=True)
 
     polygon = PolygonClient(cfg.polygon_api_key)
     coingecko = CoinGeckoClient()
@@ -42,6 +47,14 @@ async def main() -> None:
     scheduler.add_job(
         lambda: asyncio.create_task(log_pending_outcomes(db, polygon)),
         "cron", hour=0, minute=0,
+    )
+    scheduler.add_job(
+        lambda: asyncio.create_task(run_top_movers_scan(db, polygon, perplexity, get_channel(), cfg)),
+        "cron", hour=6, minute=30, day_of_week="mon-fri", timezone="America/New_York",
+    )
+    scheduler.add_job(
+        lambda: asyncio.create_task(run_universe_scan(db, polygon, perplexity, get_channel(), cfg)),
+        "cron", hour=9, minute=30, day_of_week="mon-fri", timezone="America/New_York",
     )
 
     scheduler.start()
