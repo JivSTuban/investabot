@@ -50,3 +50,29 @@ def test_get_signals_without_outcomes(db):
     db.save_signal("GOOG", "long_term", 70, 170.0, old_ts)
     pending = db.get_signals_without_outcomes(days_ago=7)
     assert any(s["ticker"] == "GOOG" for s in pending)
+
+def test_add_and_get_universe_tickers(db):
+    db.add_to_universe("TSLA", is_sp500=False)
+    db.add_to_universe("AAPL", is_sp500=True)
+    tickers = db.get_universe_tickers()
+    assert "TSLA" in tickers
+    assert "AAPL" in tickers
+
+def test_remove_from_universe(db):
+    db.add_to_universe("TSLA")
+    db.remove_from_universe("TSLA")
+    assert "TSLA" not in db.get_universe_tickers()
+
+def test_get_custom_universe_excludes_sp500(db):
+    db.add_to_universe("AAPL", is_sp500=True)
+    db.add_to_universe("TSLA", is_sp500=False)
+    custom = db.get_custom_universe()
+    assert "TSLA" in custom
+    assert "AAPL" not in custom
+
+def test_seed_universe_is_idempotent(db):
+    db.seed_universe(["AAPL", "MSFT"], is_sp500=True)
+    db.seed_universe(["AAPL", "MSFT"], is_sp500=True)
+    tickers = db.get_universe_tickers()
+    assert tickers.count("AAPL") == 1
+    assert tickers.count("MSFT") == 1

@@ -30,6 +30,11 @@ class Database:
                 added_date TEXT NOT NULL,
                 notes TEXT
             );
+            CREATE TABLE IF NOT EXISTS universe (
+                ticker TEXT PRIMARY KEY,
+                added_date TEXT NOT NULL,
+                is_sp500 INTEGER NOT NULL DEFAULT 0
+            );
         """)
         self.conn.commit()
 
@@ -90,3 +95,32 @@ class Database:
             GROUP BY s.signal_type
         """).fetchall()
         return {r["signal_type"]: {"total": r["total"], "hits": r["hits"] or 0} for r in rows}
+
+    def add_to_universe(self, ticker: str, is_sp500: bool = False) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO universe (ticker, added_date, is_sp500) VALUES (?, ?, ?)",
+            (ticker, datetime.utcnow().isoformat(), int(is_sp500)),
+        )
+        self.conn.commit()
+
+    def remove_from_universe(self, ticker: str) -> None:
+        self.conn.execute("DELETE FROM universe WHERE ticker = ?", (ticker,))
+        self.conn.commit()
+
+    def get_universe_tickers(self) -> list[str]:
+        rows = self.conn.execute("SELECT ticker FROM universe").fetchall()
+        return [r["ticker"] for r in rows]
+
+    def get_custom_universe(self) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT ticker FROM universe WHERE is_sp500 = 0"
+        ).fetchall()
+        return [r["ticker"] for r in rows]
+
+    def seed_universe(self, tickers: list[str], is_sp500: bool = True) -> None:
+        date_str = datetime.utcnow().isoformat()
+        self.conn.executemany(
+            "INSERT OR IGNORE INTO universe (ticker, added_date, is_sp500) VALUES (?, ?, ?)",
+            [(t, date_str, int(is_sp500)) for t in tickers],
+        )
+        self.conn.commit()
