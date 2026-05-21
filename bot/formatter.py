@@ -5,11 +5,19 @@ from ai.perplexity_client import SentimentResult
 
 def format_signal_embed(signal: Signal, sentiment: SentimentResult) -> discord.Embed:
     """Format a Signal and SentimentResult as a Discord Embed."""
-    label = {"swing": "Swing", "long_term": "Long-Term", "crypto_swing": "Crypto Swing"}.get(
-        signal.signal_type, signal.signal_type
-    )
+    label = {
+        "swing": "Swing",
+        "long_term": "Long-Term",
+        "crypto_swing": "Crypto Swing",
+        "reversal": "Reversal",
+    }.get(signal.signal_type, signal.signal_type)
     suppressed = sentiment.suppress
-    prefix = "⚠️ FLAGGED" if suppressed else "🟢 BUY SIGNAL"
+    if suppressed:
+        prefix = "⚠️ FLAGGED"
+    elif signal.signal_type == "reversal":
+        prefix = "📉 DISCOUNT SIGNAL"
+    else:
+        prefix = "🟢 BUY SIGNAL"
     color = discord.Color.orange() if suppressed else discord.Color.green()
     embed = discord.Embed(
         title=f"{prefix} — ${signal.ticker} ({label})",
@@ -22,9 +30,13 @@ def format_signal_embed(signal: Signal, sentiment: SentimentResult) -> discord.E
     embed.add_field(name="Volume", value=f"{signal.volume_ratio:.1f}x average", inline=True)
     if signal.target_price is not None:
         embed.add_field(name="Target", value=f"${signal.target_price:.2f} (1.5× ATR)", inline=True)
-        embed.add_field(name="Suggested Hold", value="5–15 days", inline=True)
+    if signal.signal_type == "reversal":
+        hold = "2–8 weeks"
+    elif signal.target_price is not None:
+        hold = "5–15 days"
     else:
-        embed.add_field(name="Suggested Hold", value="3–12 months", inline=True)
+        hold = "3–12 months"
+    embed.add_field(name="Suggested Hold", value=hold, inline=True)
     icon = {"positive": "✅", "negative": "❌", "neutral": "➖"}.get(sentiment.sentiment, "➖")
     embed.add_field(name=f"📰 Sentiment {icon}", value=sentiment.summary, inline=False)
     return embed

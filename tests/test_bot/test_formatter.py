@@ -63,3 +63,20 @@ def test_format_signals_list_contains_ticker():
                 "price_at_signal": 500.0, "timestamp": "2026-05-21T09:30:00"}]
     text = format_signals_list(signals)
     assert "NVDA" in text and "85" in text
+
+def test_reversal_signal_has_discount_prefix():
+    signal = make_signal(signal_type="reversal", target_price=100.0)
+    embed = format_signal_embed(signal, make_sentiment())
+    assert "📉" in embed.title
+    assert "DISCOUNT SIGNAL" in embed.title
+
+def test_reversal_label_appears_in_title():
+    signal = make_signal(signal_type="reversal")
+    embed = format_signal_embed(signal, make_sentiment())
+    assert "Reversal" in embed.title
+
+def test_reversal_hold_is_2_8_weeks():
+    signal = make_signal(signal_type="reversal", target_price=100.0)
+    embed = format_signal_embed(signal, make_sentiment())
+    field_values = {f.name: f.value for f in embed.fields}
+    assert "2–8 weeks" in field_values.get("Suggested Hold", "")
